@@ -1,0 +1,381 @@
+-- Da Hood Cheat Menu - Aimbot on Right Click Hold
+-- Place this in your executor. Press Insert to toggle GUI.
+
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+local camera = workspace.CurrentCamera
+local gui = Instance.new("ScreenGui")
+gui.Name = "DaHoodCheatMenu"
+gui.ResetOnSpawn = false
+game.CoreGui:Insert(gui)
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 450, 0, 380)
+frame.Position = UDim2.new(0.5, -225, 0.5, -190)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+frame.BackgroundTransparency = 0.15
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+title.Text = "Da Hood | Right-Click Aimbot"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+-- Tabs
+local tabs = {"Aimbot", "Visuals", "Movement", "Misc"}
+local tabBtns = {}
+local currentTab = "Aimbot"
+for i, name in ipairs(tabs) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.25, 0, 0, 30)
+    btn.Position = UDim2.new(0.25 * (i - 1), 0, 0, 30)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.Gotham
+    btn.Parent = frame
+    tabBtns[name] = btn
+end
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, 0, 1, -60)
+content.Position = UDim2.new(0, 0, 0, 60)
+content.BackgroundTransparency = 1
+content.Parent = frame
+
+-- Helper functions
+local function createToggle(parent, text, yPos, callback)
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(0.9, 0, 0, 25)
+    toggle.Position = UDim2.new(0.05, 0, 0, yPos)
+    toggle.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    toggle.Text = text .. " [OFF]"
+    toggle.TextColor3 = Color3.fromRGB(200, 200, 200)
+    toggle.TextXAlignment = Enum.TextXAlignment.Left
+    toggle.TextScaled = true
+    toggle.Font = Enum.Font.Gotham
+    toggle.Parent = parent
+    local state = false
+    toggle.MouseButton1Click:Connect(function()
+        state = not state
+        toggle.Text = text .. (state and " [ON]" or " [OFF]")
+        callback(state)
+    end)
+    return toggle
+end
+
+local function createSlider(parent, text, yPos, minVal, maxVal, defaultVal, callback)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.5, 0, 0, 20)
+    label.Position = UDim2.new(0.05, 0, 0, yPos)
+    label.BackgroundTransparency = 1
+    label.Text = text .. ": " .. tostring(defaultVal)
+    label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    label.TextScaled = true
+    label.Font = Enum.Font.Gotham
+    label.Parent = parent
+    local slider = Instance.new("TextBox")
+    slider.Size = UDim2.new(0.3, 0, 0, 20)
+    slider.Position = UDim2.new(0.6, 0, 0, yPos)
+    slider.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    slider.Text = tostring(defaultVal)
+    slider.TextColor3 = Color3.fromRGB(255, 255, 255)
+    slider.TextScaled = true
+    slider.Font = Enum.Font.Gotham
+    slider.Parent = parent
+    slider.FocusLost:Connect(function()
+        local num = tonumber(slider.Text)
+        if num then
+            num = math.clamp(num, minVal, maxVal)
+            slider.Text = tostring(num)
+            label.Text = text .. ": " .. tostring(num)
+            callback(num)
+        else
+            slider.Text = tostring(defaultVal)
+        end
+    end)
+    return slider
+end
+
+-- Build tab
+local function buildTab(tabName)
+    for _, child in ipairs(content:GetChildren()) do child:Destroy() end
+    if tabName == "Aimbot" then
+        -- Main toggle: enable right-click aimbot
+        createToggle(content, "Right-Click Aimbot (Hold RMB)", 10, function(state)
+            getgenv().rightClickAimbot = state
+        end)
+        createSlider(content, "FOV (degrees)", 45, 1, 30, 10, function(val)
+            getgenv().aimFOV = val
+        end)
+        createSlider(content, "Smoothness (1=instant, 20=slow)", 80, 1, 20, 5, function(val)
+            getgenv().aimSmooth = val
+        end)
+        -- Hitbox selector
+        local partBtn = Instance.new("TextButton")
+        partBtn.Size = UDim2.new(0.4, 0, 0, 25)
+        partBtn.Position = UDim2.new(0.05, 0, 0, 120)
+        partBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        partBtn.Text = "Hitbox: Head"
+        partBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        partBtn.TextScaled = true
+        partBtn.Font = Enum.Font.Gotham
+        partBtn.Parent = content
+        local parts = {"Head", "HumanoidRootPart", "Torso"}
+        local idx = 1
+        partBtn.MouseButton1Click:Connect(function()
+            idx = idx % 3 + 1
+            partBtn.Text = "Hitbox: " .. parts[idx]
+            getgenv().aimPart = parts[idx]
+        end)
+        -- Visual FOV circle (on/off)
+        createToggle(content, "Show FOV Circle", 155, function(state)
+            getgenv().showFOVCircle = state
+        end)
+        getgenv().aimPart = "Head"
+        getgenv().rightClickAimbot = false
+        getgenv().aimFOV = 10
+        getgenv().aimSmooth = 5
+        getgenv().showFOVCircle = false
+    elseif tabName == "Visuals" then
+        createToggle(content, "ESP Boxes", 10, function(state) getgenv().espBox = state end)
+        createToggle(content, "ESP Lines", 45, function(state) getgenv().espLine = state end)
+        createToggle(content, "Health Bar", 80, function(state) getgenv().espHealth = state end)
+        createToggle(content, "Name Tags", 115, function(state) getgenv().espName = state end)
+        createSlider(content, "ESP Distance", 150, 50, 500, 200, function(val) getgenv().espDist = val end)
+    elseif tabName == "Movement" then
+        createToggle(content, "Speed Boost", 10, function(state) getgenv().speedBoost = state end)
+        createSlider(content, "Speed Multiplier", 45, 1, 10, 3, function(val) getgenv().speedMult = val end)
+        createToggle(content, "No Fall Damage", 80, function(state) getgenv().noFall = state end)
+        createToggle(content, "Fly Mode (Space)", 115, function(state) getgenv().flyMode = state end)
+        createToggle(content, "Noclip", 150, function(state) getgenv().noclip = state end)
+    elseif tabName == "Misc" then
+        createToggle(content, "Infinite Ammo", 10, function(state) getgenv().infAmmo = state end)
+        createToggle(content, "Rapid Fire", 45, function(state) getgenv().rapidFire = state end)
+        createToggle(content, "No Recoil", 80, function(state) getgenv().noRecoil = state end)
+        createToggle(content, "Auto Heal", 115, function(state) getgenv().autoHeal = state end)
+        local killBtn = Instance.new("TextButton")
+        killBtn.Size = UDim2.new(0.4, 0, 0, 25)
+        killBtn.Position = UDim2.new(0.05, 0, 0, 160)
+        killBtn.BackgroundColor3 = Color3.fromRGB(80, 20, 20)
+        killBtn.Text = "Kill All"
+        killBtn.TextColor3 = Color3.fromRGB(255, 200, 200)
+        killBtn.TextScaled = true
+        killBtn.Font = Enum.Font.Gotham
+        killBtn.Parent = content
+        killBtn.MouseButton1Click:Connect(function()
+            for _, v in pairs(game:GetService("Players"):GetPlayers()) do
+                if v ~= player and v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
+                    v.Character.Humanoid.Health = 0
+                end
+            end
+        end)
+    end
+end
+
+for name, btn in pairs(tabBtns) do
+    btn.MouseButton1Click:Connect(function()
+        currentTab = name
+        buildTab(name)
+        for _, b in pairs(tabBtns) do b.BackgroundColor3 = Color3.fromRGB(45, 45, 55) end
+        btn.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+    end)
+end
+buildTab("Aimbot")
+tabBtns["Aimbot"].BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+
+-- FOV circle drawing (using Drawing library)
+local fovCircle = nil
+if Drawing then
+    fovCircle = Drawing.new("Circle")
+    fovCircle.Thickness = 2
+    fovCircle.Color = Color3.fromRGB(0, 255, 0)
+    fovCircle.Transparency = 0.6
+    fovCircle.NumSides = 32
+    fovCircle.Visible = false
+    fovCircle.Radius = 150 -- will be scaled by FOV
+end
+
+-- Aimbot state (right click hold)
+local isRightClickHeld = false
+game:GetService("UserInputService").InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isRightClickHeld = true
+    end
+end)
+game:GetService("UserInputService").InputEnded:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isRightClickHeld = false
+    end
+end)
+
+-- Main loop
+game:GetService("RunService").RenderStepped:Connect(function()
+    -- Speed
+    if getgenv().speedBoost and player.Character and player.Character:FindFirstChild("Humanoid") then
+        player.Character.Humanoid.WalkSpeed = 16 * (getgenv().speedMult or 3)
+    end
+    -- No fall
+    if getgenv().noFall and player.Character and player.Character:FindFirstChild("Humanoid") then
+        player.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+    end
+    -- Fly
+    if getgenv().flyMode and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local root = player.Character.HumanoidRootPart
+        if not getgenv().flyBody then
+            local bv = Instance.new("BodyVelocity")
+            bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            bv.Parent = root
+            getgenv().flyBody = bv
+        end
+        local moveDir = Vector3.new(0,0,0)
+        local uis = game:GetService("UserInputService")
+        if uis:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + root.CFrame.LookVector * Vector3.new(1,0,1) end
+        if uis:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - root.CFrame.LookVector * Vector3.new(1,0,1) end
+        if uis:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - root.CFrame.RightVector end
+        if uis:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + root.CFrame.RightVector end
+        if uis:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0,1,0) end
+        if uis:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0,1,0) end
+        if moveDir.Magnitude > 0 then
+            getgenv().flyBody.Velocity = moveDir.Unit * 50
+        else
+            getgenv().flyBody.Velocity = Vector3.new(0,0,0)
+        end
+    elseif getgenv().flyBody then
+        getgenv().flyBody:Destroy()
+        getgenv().flyBody = nil
+    end
+    -- Noclip
+    if getgenv().noclip and player.Character then
+        for _, part in ipairs(player.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+    -- Infinite ammo
+    if getgenv().infAmmo then
+        for _, tool in ipairs(player.Backpack:GetChildren()) do
+            if tool:IsA("Tool") and tool:FindFirstChild("Ammo") then tool.Ammo.Value = 999 end
+        end
+        for _, tool in ipairs(player.Character:GetChildren()) do
+            if tool:IsA("Tool") and tool:FindFirstChild("Ammo") then tool.Ammo.Value = 999 end
+        end
+    end
+    -- Rapid fire
+    if getgenv().rapidFire and player.Character then
+        for _, tool in ipairs(player.Character:GetChildren()) do
+            if tool:IsA("Tool") and tool:FindFirstChild("FireRate") then tool.FireRate.Value = 0.01 end
+        end
+    end
+    -- No recoil
+    if getgenv().noRecoil and player.Character then
+        for _, tool in ipairs(player.Character:GetChildren()) do
+            if tool:IsA("Tool") and tool:FindFirstChild("Recoil") then tool.Recoil.Value = 0 end
+        end
+    end
+    -- Auto heal
+    if getgenv().autoHeal and player.Character and player.Character:FindFirstChild("Humanoid") then
+        if player.Character.Humanoid.Health < 80 then player.Character.Humanoid.Health = 100 end
+    end
+
+    -- Aimbot: only when right click held AND toggle is ON
+    if getgenv().rightClickAimbot and isRightClickHeld and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local root = player.Character.HumanoidRootPart
+        local closest = nil
+        local minDist = getgenv().aimFOV or 10
+        local targetPart = getgenv().aimPart or "Head"
+        for _, v in pairs(game:GetService("Players"):GetPlayers()) do
+            if v ~= player and v.Character and v.Character:FindFirstChild(targetPart) then
+                local target = v.Character[targetPart]
+                local screenPos, onScreen = camera:WorldToViewportPoint(target.Position)
+                if onScreen then
+                    local mag = (Vector2.new(screenPos.X - mouse.X, screenPos.Y - mouse.Y)).Magnitude
+                    if mag < minDist then
+                        minDist = mag
+                        closest = target
+                    end
+                end
+            end
+        end
+        if closest then
+            local look = root.CFrame.LookVector * 100
+            local dir = (closest.Position - root.Position).Unit * 100
+            local smooth = getgenv().aimSmooth or 5
+            if smooth <= 1 then
+                root.CFrame = CFrame.new(root.Position, closest.Position)
+            else
+                root.CFrame = CFrame.new(root.Position, root.Position + (look + (dir - look) / smooth))
+            end
+        end
+    end
+
+    -- FOV circle update
+    if fovCircle then
+        local fovVal = getgenv().aimFOV or 10
+        local radius = fovVal * 15  -- scale for visibility
+        fovCircle.Radius = radius
+        fovCircle.Position = Vector2.new(mouse.X, mouse.Y + 36) -- offset for GUI bar
+        if getgenv().showFOVCircle and getgenv().rightClickAimbot then
+            fovCircle.Visible = true
+        else
+            fovCircle.Visible = false
+        end
+    end
+
+    -- ESP (simplified with Highlight)
+    if (getgenv().espBox or getgenv().espLine or getgenv().espHealth or getgenv().espName) and getgenv().espDist and player.Character then
+        local rootPos = player.Character.HumanoidRootPart.Position
+        for _, v in pairs(game:GetService("Players"):GetPlayers()) do
+            if v ~= player and v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
+                local hrp = v.Character.HumanoidRootPart
+                if (hrp.Position - rootPos).Magnitude < getgenv().espDist then
+                    if getgenv().espBox then
+                        local hl = v.Character:FindFirstChild("ESP_Highlight") or Instance.new("Highlight")
+                        hl.Name = "ESP_Highlight"
+                        hl.OutlineColor = Color3.fromRGB(255,0,0)
+                        hl.FillTransparency = 0.7
+                        hl.Parent = v.Character
+                    end
+                else
+                    if v.Character:FindFirstChild("ESP_Highlight") then v.Character.ESP_Highlight:Destroy() end
+                end
+            end
+        end
+    end
+end)
+
+-- Close button
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 25, 0, 25)
+closeBtn.Position = UDim2.new(1, -30, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(80, 20, 20)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255,255,255)
+closeBtn.TextScaled = true
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.Parent = frame
+closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+-- Toggle GUI with Insert
+local open = true
+game:GetService("UserInputService").InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Insert then
+        open = not open
+        gui.Enabled = open
+        if fovCircle then fovCircle.Visible = false end
+    end
+end)
+
+print("Da Hood Right-Click Aimbot loaded. Press Insert to toggle GUI.")
